@@ -4,63 +4,137 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SafeDrop</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="brand"><b>SafeDrop</b><span>안전한 사내 파일 전송 · 가상 기업 코데브솔루션(주)</span></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <b>SafeDrop</b>
+      <span class="org">코데브솔루션(주) 사내 파일 전송</span>
+    </div>
+    <nav class="tabs" id="tabs" hidden>
+      <button class="tab" data-view="send" id="tabSend">보내기</button>
+      <button class="tab" data-view="inbox" id="tabInbox">받은 파일 <span class="count" id="inboxCount" hidden>0</span></button>
+      <button class="tab" data-view="admin" id="tabAdmin" hidden>관리</button>
+    </nav>
     <div class="me" id="meBox" hidden>
+      <span id="conn" class="dot off" title="연결 끊김"></span>
       <span id="meName"></span>
-      <span id="conn" class="dot off" title="연결 상태"></span>
-      <button id="btnLogout" class="small">로그아웃</button>
+      <button id="btnLogout" class="btn ghost sm">로그아웃</button>
     </div>
   </header>
 
-  <section id="login" class="card login" hidden>
-    <h2>로그인</h2>
-    <p class="hint">시연용 가상 직원을 고르고 안내받은 시연 비밀번호를 입력하세요. (탭마다 다른 직원으로 로그인할 수 있습니다)</p>
-    <div class="row"><select id="loginUser"></select></div>
-    <div class="row"><input type="password" id="loginPw" placeholder="시연 비밀번호"><button id="btnLogin" class="primary">로그인</button></div>
-    <p id="loginMsg" class="msg"></p>
+  <!-- 로그인 -->
+  <section id="login" class="login" hidden>
+    <div class="login-box">
+      <h1>SafeDrop</h1>
+      <p class="sub">보내기 전에 문서 속 개인정보를 찾아, 받는 사람마다 규정에 맞게 원본·마스킹본·차단으로 나눠 보냅니다.</p>
+      <label class="field"><span>직원</span><select id="loginUser"></select></label>
+      <label class="field"><span>시연 비밀번호</span><input type="password" id="loginPw" autocomplete="current-password"></label>
+      <button id="btnLogin" class="btn primary block">로그인</button>
+      <p id="loginMsg" class="msg err"></p>
+      <p class="fine">시연용 가상 직원입니다. 탭마다 다른 직원으로 로그인할 수 있습니다.</p>
+    </div>
   </section>
 
   <main id="app" hidden>
-    <section id="send" class="card">
-      <h2>보내기</h2>
-      <div class="row">
-        <input type="file" id="file" accept=".txt,.pdf,.docx,.png,.jpg,.jpeg">
-      </div>
-      <div id="recipients" class="recipients"></div>
-      <div class="row">
-        <button id="btnJudge">검사하기</button>
-        <button id="btnSend" class="primary" disabled>허가된 대상에게 전송</button>
-      </div>
-      <p id="sendMsg" class="msg"></p>
-      <div id="results"></div>
+    <!-- 보내기: 받는 사람 | 문서 | 판정 -->
+    <section id="send" class="view workspace" data-view="send">
+      <aside class="pane recip-pane">
+        <div class="pane-head">
+          <h2>받는 사람</h2>
+          <span class="sel-count" id="selCount">0명 선택</span>
+        </div>
+        <div id="recipients" class="org-tree"></div>
+        <div class="legend-mini">
+          <span><i class="tag priv">취급자</i> 개인정보취급자</span>
+          <span><i class="tag ext">외부</i> 협력사</span>
+        </div>
+      </aside>
+
+      <section class="pane doc-pane">
+        <div class="doc-bar" id="docBar">
+          <div class="doc-file">
+            <span class="file-kind" id="fileKind">FILE</span>
+            <span class="file-name" id="fileName">파일을 올려 주세요</span>
+            <button class="btn ghost sm" id="btnChangeFile" hidden>다른 파일</button>
+          </div>
+          <div class="doc-actions">
+            <button id="btnJudge" class="btn primary">검사하기</button>
+          </div>
+        </div>
+        <div class="doc-meta" id="docMeta" hidden></div>
+
+        <div class="doc-canvas" id="docCanvas">
+          <label class="drop" id="drop" for="file">
+            <input type="file" id="file" accept=".txt,.docx,.hwpx,.pdf,.png,.jpg,.jpeg">
+            <span class="drop-title">검사할 파일을 여기로 끌어 놓거나 눌러서 고르세요</span>
+            <span class="drop-sub">파일 내용은 서버에 저장하지 않고, 받는 사람마다 규정에 따라 판정합니다</span>
+            <span class="formats">
+              <i>TXT</i><i>DOCX</i><i>HWPX</i><i>PDF</i><i>스캔 PDF</i><i>PNG · JPG</i>
+            </span>
+          </label>
+          <div class="doc-ready" id="docReady" hidden>
+            <p class="ready-title" id="readyTitle"></p>
+            <p class="ready-sub">왼쪽에서 받는 사람을 고른 뒤 <b>검사하기</b>를 누르세요.</p>
+          </div>
+          <article class="sheet" id="sheet" hidden></article>
+        </div>
+        <p id="sendMsg" class="msg doc-msg"></p>
+      </section>
+
+      <aside class="pane verdict-pane">
+        <div class="pane-head">
+          <h2>수신자별 판정</h2>
+          <div class="tally" id="tally"></div>
+        </div>
+        <div id="results" class="verdicts">
+          <p class="empty-note">검사하면 받는 사람마다 원본 허용 · 마스킹본 · 차단 판정과 근거 조항이 여기에 나옵니다.</p>
+        </div>
+        <div class="send-bar">
+          <p class="send-sum" id="sendSum"></p>
+          <button id="btnSend" class="btn primary block" disabled>허가된 대상에게 전송</button>
+        </div>
+      </aside>
     </section>
 
-    <section id="inbox" class="card">
-      <h2>받은 파일</h2>
-      <p class="hint">수신 시 브라우저가 직접 ① 서버 서명 ② 파일 해시 ③ 수신자·만료를 검증합니다.</p>
-      <div id="inboxList"><p class="empty">아직 받은 파일이 없습니다.</p></div>
+    <!-- 받은 파일 -->
+    <section id="inbox" class="view inbox" data-view="inbox" hidden>
+      <div class="inbox-head">
+        <h2>받은 파일</h2>
+        <p class="sub">받은 파일은 브라우저가 직접 서버 서명 · 파일 해시 · 수신자 · 만료를 검증한 뒤에만 내려받을 수 있습니다.</p>
+      </div>
+      <div id="inboxList" class="receipts"><p class="empty-note">아직 받은 파일이 없습니다.</p></div>
     </section>
 
-    <section class="card" id="auditCard" hidden>
-      <h2>감사 로그 <span class="dept">(정보보호 관리자 전용)</span> <button id="btnAudit" class="small">새로고침</button></h2>
-      <p class="hint">파일 내용은 기록하지 않고 누가·누구에게·어떤 조치·근거 조항만 남깁니다 (규정 8-1).</p>
-      <div id="audit"></div>
-      <h2 style="margin-top:18px">성능 측정 <span class="dept">(관리자 전용 · 서버가 백그라운드로 실행, 1~2분 뒤 '결과 보기')</span></h2>
-      <div class="row" id="evalBtns">
-        <button class="small" data-eval="detect">정규식 탐지</button>
-        <button class="small" data-eval="retrieval">조항 검색</button>
-        <button class="small" data-eval="sensitive">AI 민감정보 판단</button>
-        <button class="small" data-eval="explain">AI 설명 인용 검증</button>
-        <label class="dept"><input type="checkbox" id="evalRerun"> 다시 측정</label>
+    <!-- 관리 (정보보호 관리자) -->
+    <section id="auditCard" class="view admin" data-view="admin" hidden>
+      <div class="admin-col">
+        <div class="pane-head">
+          <h2>감사 로그</h2>
+          <button id="btnAudit" class="btn ghost sm">새로고침</button>
+        </div>
+        <p class="sub">파일 내용은 기록하지 않고 누가 · 누구에게 · 어떤 조치 · 근거 조항만 남깁니다 (규정 8-1).</p>
+        <div id="audit" class="audit"></div>
       </div>
-      <pre id="evalOut" class="msg"></pre>
+      <div class="admin-col narrow">
+        <div class="pane-head"><h2>성능 측정</h2></div>
+        <p class="sub">서버가 백그라운드로 실행합니다. 1~2분 뒤 같은 버튼을 다시 누르면 결과가 나옵니다.</p>
+        <div class="eval-btns" id="evalBtns">
+          <button class="btn" data-eval="detect">정규식 탐지</button>
+          <button class="btn" data-eval="retrieval">조항 검색</button>
+          <button class="btn" data-eval="sensitive">AI 민감정보 판단</button>
+          <button class="btn" data-eval="explain">AI 설명 인용 검증</button>
+        </div>
+        <label class="check"><input type="checkbox" id="evalRerun"> 다시 측정</label>
+        <pre id="evalOut" class="eval-out"></pre>
+      </div>
     </section>
   </main>
 
+  <div class="pop" id="markPop" hidden></div>
   <script src="app.js"></script>
 </body>
 </html>
