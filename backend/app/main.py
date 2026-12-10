@@ -176,6 +176,9 @@ def pubkey():
 
 
 # ---------------- 로그인 필요 API ----------------
+TEXT_PREVIEW_MAX = 50_000   # 검사 응답에 담는 원문 최대 글자 수
+
+
 @app.post("/api/judge")
 async def judge_file(file: UploadFile = File(...), recipient_ids: str = Form(...),
                      user: dict = Depends(current_user)):
@@ -190,7 +193,9 @@ async def judge_file(file: UploadFile = File(...), recipient_ids: str = Form(...
     _judge_cache[jid] = (time.time(), decisions, user["id"])
     # 원인 위치(원문 일부)는 캐시에 넣지 않고 응답에만 붙인다 — 서버에 원문을 남기지 않는 원칙
     shown = [dict(d, causes=cause_snippets(ex.text, entities, d)) for d in decisions]
+    # 가운데 원문 미리보기·형광 표시용 (entities[].start/end가 이 text 기준 위치). 발신자 본인 파일, 응답에만 담음
     return {"filename": file.filename, "readable": ex.readable, "reason": ex.reason, "judge_id": jid,
+            "text": ex.text[:TEXT_PREVIEW_MAX], "text_truncated": len(ex.text) > TEXT_PREVIEW_MAX,
             "kind": ex.kind, "ocr_confidence": ex.ocr_confidence,
             "ai_explain": llm.enabled(), "entities": [e.to_dict() for e in entities], "llm": llm_info,
             "decisions": shown}

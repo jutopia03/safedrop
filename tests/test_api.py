@@ -128,6 +128,15 @@ def test_judge_returns_causes_but_does_not_cache_them(client):
     assert "causes" not in cached                                   # 원문 일부는 서버에 남기지 않음
 
 
+def test_judge_returns_text_matching_entity_positions(client):
+    """가운데 원문 미리보기의 형광 표시는 entities[].start/end를 응답의 text에 그대로 적용한다."""
+    h = login(client, "u05")
+    doc = "인사 발령 안내\n주민등록번호: 950312-2345678\n".encode()
+    j = client.post("/api/judge", headers=h, files={"file": ("a.txt", doc)}, data={"recipient_ids": "x01"}).json()
+    assert j["text_truncated"] is False
+    assert any(j["text"][e["start"]:e["end"]] == e["text"] for e in j["entities"])
+
+
 def test_static_files_are_revalidated(client):
     """배포 후 예전 화면 코드가 남지 않도록 화면 파일은 매번 최신 여부를 확인하게 한다."""
     for path in ("/", "/app.js", "/style.css"):
