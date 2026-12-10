@@ -750,7 +750,9 @@ function renderAuditTable() {
   $('auditFilterTag').hidden = !auditFilter;
   if (auditFilter) $('auditFilterTag').textContent = `${EVENT[auditFilter].label}만 보기`;
   const content = (r) => [
-    r.action ? `<span class="badge ${esc(r.action)}">${LABEL.action[r.action] || esc(r.action)}</span>` : '',
+    // 차단 기록엔 action 필드가 없으므로 이벤트로 판단해 같은 모양의 '차단' 배지를 붙인다
+    r.event === 'blocked' ? '<span class="badge BLOCK soft">차단</span>'
+      : r.action ? `<span class="badge ${esc(r.action)}">${LABEL.action[r.action] || esc(r.action)}</span>` : '',
     r.clauses ? r.clauses.map((c) => `<span class="cl-chip">${esc(c)}</span>`).join('') : '',
     r.verified != null ? `<span class="vr ${r.verified ? 'ok' : 'no'}">${r.verified ? '검증 통과' : '검증 실패 · ' + esc(r.detail)}</span> <span class="meta-note">(${esc(r.via)})</span>` : '',
   ].filter(Boolean).join(' ');

@@ -251,6 +251,7 @@ mark.hl.as-BLOCK { background: var(--block-tint); border-color: var(--block); bo
 .badge.ALLOW { color: var(--allow); background: var(--allow-tint); border-color: #b5dcc3; }
 .badge.MASK  { color: var(--mask);  background: var(--mask-tint);  border-color: #ecc994; }
 .badge.BLOCK { color: #fff; background: var(--block); border-color: var(--block); }
+.badge.BLOCK.soft { color: var(--block); background: var(--block-tint); border-color: #efc2bd; }  /* 표 안에서 다른 배지와 같은 연한 모양 */
 .badge.ok { color: #fff; background: var(--allow); border-color: var(--allow); }
 .badge.bad { color: #fff; background: var(--block); border-color: var(--block); }
 
