@@ -143,17 +143,27 @@
 
     <!-- 관리 (정보보호 관리자) -->
     <section id="auditCard" class="view admin" data-view="admin" hidden>
-      <div class="admin-col">
+      <aside class="pane admin-pane">
         <div class="pane-head">
-          <h2>감사 로그</h2>
-          <button id="btnAudit" class="btn ghost sm">새로고침</button>
+          <h2>기록 요약</h2>
+          <span class="sel-count" id="auditBasis">최근 100건</span>
         </div>
-        <p class="sub">파일 내용은 기록하지 않고 누가 · 누구에게 · 어떤 조치 · 근거 조항만 남깁니다 (규정 8-1).</p>
+        <div class="ev-sum" id="evSum"></div>
+        <div class="admin-note">
+          <p class="sec-title">감사 로그 원칙 (규정 8-1)</p>
+          <p>파일 내용은 남기지 않고 누가 · 누구에게 · 어떤 조치 · 근거 조항 · 파일 해시만 기록합니다.</p>
+        </div>
+      </aside>
+      <section class="admin-main">
+        <div class="pane-head">
+          <h2>감사 로그 <span class="filter-tag" id="auditFilterTag" hidden></span></h2>
+          <button id="btnAudit" class="btn change-file">새로고침</button>
+        </div>
         <div id="audit" class="audit"></div>
-      </div>
-      <div class="admin-col narrow">
+      </section>
+      <aside class="pane admin-side">
         <div class="pane-head"><h2>성능 측정</h2></div>
-        <p class="sub">서버가 백그라운드로 실행합니다. 1~2분 뒤 같은 버튼을 다시 누르면 결과가 나옵니다.</p>
+        <p class="sub side-sub">서버가 백그라운드로 실행합니다. 1~2분 뒤 같은 버튼을 다시 누르면 결과가 나옵니다.</p>
         <div class="eval-btns" id="evalBtns">
           <button class="btn" data-eval="detect">정규식 탐지</button>
           <button class="btn" data-eval="retrieval">조항 검색</button>
@@ -161,8 +171,8 @@
           <button class="btn" data-eval="explain">AI 설명 인용 검증</button>
         </div>
         <label class="check"><input type="checkbox" id="evalRerun"> 다시 측정</label>
-        <pre id="evalOut" class="eval-out"></pre>
-      </div>
+        <pre id="evalOut" class="eval-out">버튼을 누르면 결과가 여기에 나옵니다.</pre>
+      </aside>
     </section>
   </main>
 
