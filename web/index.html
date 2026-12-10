@@ -11,8 +11,10 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <b>SafeDrop</b>
-      <span class="org">코데브솔루션(주) 사내 파일 전송</span>
+      <span class="brand-text">
+        <b>SafeDrop</b>
+        <span class="org">코데브솔루션(주) 사내 파일 전송</span>
+      </span>
     </div>
     <nav class="tabs" id="tabs" hidden>
       <button class="tab" data-view="send" id="tabSend">보내기</button>
@@ -20,9 +22,12 @@
       <button class="tab" data-view="admin" id="tabAdmin" hidden>관리</button>
     </nav>
     <div class="me" id="meBox" hidden>
-      <span id="conn" class="dot off" title="연결 끊김"></span>
-      <span id="meName"></span>
-      <button id="btnLogout" class="btn ghost sm">로그아웃</button>
+      <span class="avatar" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><circle cx="20" cy="15.5" r="7"/><path d="M6 37c0-8 6.3-13 14-13s14 5 14 13z"/></svg>
+        <span id="conn" class="dot off" title="연결 끊김"></span>
+      </span>
+      <span id="meName" class="me-name"></span>
+      <button id="btnLogout" class="btn logout">로그아웃</button>
     </div>
   </header>
 
@@ -57,9 +62,11 @@
       <section class="pane doc-pane">
         <div class="doc-bar" id="docBar">
           <div class="doc-file">
-            <span class="file-kind" id="fileKind">FILE</span>
-            <span class="file-name" id="fileName">파일을 올려 주세요</span>
-            <button class="btn ghost sm" id="btnChangeFile" hidden>다른 파일</button>
+            <span class="file-pick" id="filePick" role="button" tabindex="0" title="눌러서 파일 고르기">
+              <span class="file-kind" id="fileKind">FILE</span>
+              <span class="file-name" id="fileName">파일을 올려 주세요</span>
+            </span>
+            <button class="btn change-file" id="btnChangeFile" hidden>다른 파일 선택</button>
           </div>
           <div class="doc-actions">
             <button id="btnJudge" class="btn primary">검사하기</button>
@@ -102,11 +109,36 @@
 
     <!-- 받은 파일 -->
     <section id="inbox" class="view inbox" data-view="inbox" hidden>
-      <div class="inbox-head">
-        <h2>받은 파일</h2>
-        <p class="sub">받은 파일은 브라우저가 직접 서버 서명 · 파일 해시 · 수신자 · 만료를 검증한 뒤에만 내려받을 수 있습니다.</p>
+      <aside class="pane inbox-pane">
+        <div class="pane-head">
+          <h2>받은 파일</h2>
+          <span class="sel-count" id="inboxTotal">0개</span>
+        </div>
+        <div class="recv-state" id="recvState">
+          <span class="dot"></span>
+          <span><b>연결 확인 중</b><span>잠시만 기다려 주세요</span></span>
+        </div>
+        <div class="inbox-nav" id="inboxNav">
+          <p class="nav-empty">파일이 도착하면 여기에 쌓입니다. 누르면 오른쪽 영수증으로 이동합니다.</p>
+        </div>
+        <div class="verify-guide">
+          <p class="sec-title">받는 쪽에서 확인하는 4가지</p>
+          <ol>
+            <li><b>서버 서명</b><span>서버가 판정하고 허가한 전송인지</span></li>
+            <li><b>파일 해시</b><span>오는 도중 내용이 바뀌거나 원본으로 바꿔치기되지 않았는지</span></li>
+            <li><b>수신자</b><span>나에게 보내도록 허가된 파일인지</span></li>
+            <li><b>만료</b><span>허가 후 10분 안에 도착했는지</span></li>
+          </ol>
+          <p class="hint">하나라도 어긋나면 내려받을 수 없습니다.</p>
+        </div>
+      </aside>
+      <div class="inbox-main">
+        <div class="inbox-head">
+          <h2>검증 영수증</h2>
+          <p class="sub">받은 파일은 브라우저가 직접 서버 서명 · 파일 해시 · 수신자 · 만료를 검증한 뒤에만 내려받을 수 있습니다.</p>
+        </div>
+        <div id="inboxList" class="receipts"><p class="empty-note">아직 받은 파일이 없습니다.</p></div>
       </div>
-      <div id="inboxList" class="receipts"><p class="empty-note">아직 받은 파일이 없습니다.</p></div>
     </section>
 
     <!-- 관리 (정보보호 관리자) -->

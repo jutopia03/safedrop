@@ -59,8 +59,12 @@ async function init() {
   document.querySelectorAll('#tabs .tab').forEach((t) => t.onclick = () => showView(t.dataset.view));
   $('file').onchange = onFileChosen;
   $('btnChangeFile').onclick = () => $('file').click();
+  // 'FILE' 표시나 '파일을 올려 주세요'(파일 이름)를 눌러도 파일 고르는 창을 연다
+  $('filePick').onclick = () => $('file').click();
+  $('filePick').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
   setupDrop();
   setupPopover();
+  watchConnection();
   if (session) {
     const r = await api('/api/me');
     if (r.ok) return startApp(await r.json());
@@ -88,13 +92,15 @@ async function doLogin() {
 function startApp(user) {
   meUser = user; me = user.id;
   $('login').hidden = true; $('app').hidden = false; $('meBox').hidden = false; $('tabs').hidden = false;
-  $('meName').textContent = `${user.name} · ${user.dept} ${user.title || ''}`;
+  $('meName').innerHTML = `<b>${esc(user.name)}</b><span>${esc(user.dept)} ${esc(user.title || '')}</span>`;
   $('tabSend').hidden = !!user.external;       // 외부 담당자는 받기만
   $('tabAdmin').hidden = !user.admin;          // 감사 로그는 정보보호 관리자만
   renderOrgTree();
   resetDoc();
   inboxCount = 0; updateInboxCount();
   $('inboxList').innerHTML = '<p class="empty-note">아직 받은 파일이 없습니다.</p>';
+  $('inboxNav').innerHTML = '<p class="nav-empty">파일이 도착하면 여기에 쌓입니다. 누르면 오른쪽 영수증으로 이동합니다.</p>';
+  receiptSeq = 0; $('inboxTotal').textContent = '0개';
   showView(user.external ? 'inbox' : 'send');
   connectWS();
   if (user.admin) loadAudit();
@@ -178,10 +184,51 @@ function onFileChosen() {
   $('btnChangeFile').hidden = false;
   $('drop').hidden = true; $('sheet').hidden = true; $('docMeta').hidden = true;
   $('docReady').hidden = false;
-  $('readyTitle').textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+  $('readyTitle').textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB) 내용을 읽는 중...`;
   $('sendMsg').textContent = '';
   clearVerdicts();
   onRecipientsChanged();
+  loadPreview(f);
+}
+
+// 검사 전 원문 미리보기. TXT는 브라우저에서 바로 읽고, 그 밖의 형식(DOCX·HWPX·PDF·스캔)은
+// 서버만 읽을 수 있어 기존 검사 API를 '보내는 사람 본인'을 대상으로 불러 원문(text)만 쓴다. (판정·전송과 무관)
+let previewSeq = 0;
+async function loadPreview(f) {
+  const seq = ++previewSeq;
+  const still = () => seq === previewSeq && $('file').files[0] === f && !lastJudge;
+  try {
+    let text, truncated = false, reason = '';
+    if (/\.txt$/i.test(f.name)) {
+      text = await f.text();
+    } else {
+      const fd = new FormData();
+      fd.append('file', f); fd.append('recipient_ids', me);
+      const r = await api('/api/judge', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+      text = d.readable ? d.text : null; truncated = d.text_truncated; reason = d.reason;
+    }
+    if (still()) renderPreview(f, text, truncated, reason);
+  } catch (e) {
+    if (still()) $('readyTitle').textContent = `${f.name} — 미리보기를 불러오지 못했습니다 (${e.message}). 검사는 그대로 할 수 있습니다.`;
+  }
+}
+
+function renderPreview(f, text, truncated, reason) {
+  const sheet = $('sheet');
+  $('docReady').hidden = true; sheet.hidden = false;
+  $('docMeta').innerHTML = '<span class="meta-note">검사 전 미리보기 · 왼쪽에서 받는 사람을 고르고 <b>검사하기</b>를 누르면 개인정보 표시와 마스킹된 모습이 나옵니다</span>';
+  $('docMeta').hidden = false;
+  if (text == null) {
+    sheet.className = 'sheet unreadable';
+    sheet.innerHTML = `<p class="unread-title">내용을 읽을 수 없는 문서입니다</p><p class="sub">${esc(reason || '')}</p>
+      <p class="hint">이대로 검사하면 '확인 불가'로 모든 받는 사람에게 차단됩니다.</p>`;
+    return;
+  }
+  sheet.className = 'sheet preview';
+  sheet.innerHTML = (esc(text) || '<span class="sub">(본문 없음)</span>')
+    + (truncated ? '<span class="trunc">문서가 길어 앞부분 5만 자만 미리 보여 줍니다.</span>' : '');
 }
 
 function resetDoc() {
@@ -336,9 +383,11 @@ async function doJudge() {
     $('sendMsg').textContent = '';
     $('fileKind').textContent = d.kind || fileKind(d.filename);
     $('fileName').textContent = d.filename;
-    renderDoc();
     $('results').innerHTML = d.decisions.map(renderDecision).join('');
     $('results').querySelectorAll('.v-head').forEach((h) => h.onclick = () => selectRecipient(h.dataset.rid));
+    // 검사하자마자 '마스킹된 모습'이 보이도록, 가림(MASK) 대상 첫 사람 기준으로 문서를 보여 준다. 없으면 원문 형광 표시
+    const firstMask = d.readable && d.decisions.find((x) => x.action === 'MASK');
+    if (firstMask) selectRecipient(firstMask.recipient.id); else renderDoc();
     renderTally();
     onRecipientsChanged();
     if (d.ai_explain && d.decisions.some((x) => x.reasons.length)) loadExplanations(d.judge_id);
@@ -587,6 +636,34 @@ async function verifyAndShow(header, bytes, via, from) {
   if (meUser?.admin) loadAudit();
 }
 
+// 받은 파일 화면 왼쪽 '수신 상태': 연결 표시(#conn)가 바뀔 때 함께 바꾼다 (연결 로직은 connectWS 그대로)
+function watchConnection() {
+  const paint = () => {
+    const on = $('conn').classList.contains('on');
+    $('recvState').classList.toggle('on', on);
+    $('recvState').querySelector('b').textContent = on ? '수신 대기 중' : '연결 끊김';
+    $('recvState').querySelector('span span').textContent = on
+      ? '보낸 파일이 도착하면 바로 검증합니다' : '자동으로 다시 연결하는 중입니다. 그동안 온 파일은 서버가 잠시 보관합니다';
+  };
+  new MutationObserver(paint).observe($('conn'), { attributes: true, attributeFilter: ['class'] });
+  paint();
+}
+
+let receiptSeq = 0;
+function addInboxNav(id, fname, from, ok, when) {
+  const nav = $('inboxNav');
+  if (nav.querySelector('.nav-empty')) nav.innerHTML = '';
+  nav.insertAdjacentHTML('afterbegin', `<button class="nav-item" data-rc="${id}">
+    <b title="${esc(fname)}">${esc(fname)}</b><span class="badge ${ok ? 'ok' : 'bad'}">${ok ? '통과' : '실패'}</span>
+    <span class="meta">${esc(person(from).name)} · ${esc(when)}</span></button>`);
+  nav.firstElementChild.onclick = () => {
+    const rc = $(id); if (!rc) return;
+    rc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    rc.classList.add('flash'); setTimeout(() => rc.classList.remove('flash'), 1200);
+  };
+  $('inboxTotal').textContent = `${nav.querySelectorAll('.nav-item').length}개`;
+}
+
 // 검증 결과를 '검증 영수증'으로 표시 (검증 로직은 위 verifyAndShow, 여기는 화면만)
 function showReceipt({ header, bytes, via, from, claims, checks, ok, sha }) {
   const t = (ms) => new Date(ms).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -604,7 +681,9 @@ function showReceipt({ header, bytes, via, from, claims, checks, ok, sha }) {
   const link = ok
     ? `<a class="btn primary" download="${esc(fname)}" href="${URL.createObjectURL(new Blob([bytes]))}">내려받기 · ${(bytes.length / 1024).toFixed(1)} KB</a>`
     : '<span class="refused">수신 거부됨 · 내려받을 수 없음</span>';
-  box.insertAdjacentHTML('afterbegin', `<article class="receipt${ok ? '' : ' fail'}">
+  const rcId = `rc-${++receiptSeq}`;
+  addInboxNav(rcId, fname, from, ok, new Date().toLocaleTimeString('ko-KR', { hour12: false }));
+  box.insertAdjacentHTML('afterbegin', `<article class="receipt${ok ? '' : ' fail'}" id="${rcId}">
     <div class="rc-head">
       <div><div class="rc-file">${esc(fname)}</div>
         <div class="rc-from">보낸 사람 ${esc(person(from).name)} · ${esc(person(from).dept)} · ${t(Date.now())} 수신</div></div>
