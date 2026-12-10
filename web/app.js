@@ -447,7 +447,9 @@ async function doSend() {
   $('sendSum').textContent = `전송 ID ${d.tid}`;
   for (const item of d.items) {
     if (item.action === 'BLOCK') { setStatus(item.recipient.id, '보내지 않음 (차단)', 'no'); continue; }
-    const bytes = item.payload_text != null ? new TextEncoder().encode(item.payload_text) : original;
+    // 마스킹 사본: 원본 형식(DOCX·HWPX)은 payload_b64, 그 밖은 payload_text(.txt)
+    const bytes = item.payload_b64 != null ? Uint8Array.from(atob(item.payload_b64), (c) => c.charCodeAt(0))
+      : item.payload_text != null ? new TextEncoder().encode(item.payload_text) : original;
     setStatus(item.recipient.id, 'P2P 연결 시도 중...');
     try {
       await sendP2P(item.recipient.id, { tid: d.tid, token: item.token, file: item.file }, bytes);
