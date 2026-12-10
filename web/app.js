@@ -103,6 +103,7 @@ function startApp(user) {
   receiptSeq = 0; $('inboxTotal').textContent = '0개';
   showView(user.external ? 'inbox' : 'send');
   connectWS();
+  auditFilter = null;
   if (user.admin) loadAudit();
 }
 
@@ -705,14 +706,59 @@ function showReceipt({ header, bytes, via, from, claims, checks, ok, sha }) {
 }
 
 // ---------------- 감사 로그 ----------------
+const EVENT = {
+  approved: { label: '전송 허가', desc: '서버가 다시 판정하고 허가 토큰 발급' },
+  blocked: { label: '차단', desc: '규정상 보내지 않음' },
+  relayed: { label: '서버 중계', desc: '받는 사람이 없어 잠시 보관 후 전달' },
+  received: { label: '수신 검증', desc: '받는 쪽 브라우저의 4가지 검증 결과' },
+  login: { label: '로그인', desc: '시연 계정 접속' },
+};
+let auditRows = [], auditFilter = null;
+
 async function loadAudit() {
-  const r = await api('/api/audit?limit=30');
+  const r = await api('/api/audit?limit=100');
   if (!r.ok) return;
-  const rows = await r.json();
+  auditRows = await r.json();
+  renderAuditSummary();
+  renderAuditTable();
+}
+
+function renderAuditSummary() {
+  const n = (ev) => auditRows.filter((x) => x.event === ev).length;
+  const recv = auditRows.filter((x) => x.event === 'received');
+  const ok = recv.filter((x) => x.verified).length;
+  const mask = auditRows.filter((x) => x.event === 'approved' && x.action === 'MASK').length;
+  const detail = {
+    approved: `원본 ${n('approved') - mask} · 마스킹본 ${mask}`,
+    received: `통과 ${ok} · 실패 ${recv.length - ok}`,
+  };
+  const rows = [['all', '전체', `기록 ${auditRows.length}건`, auditRows.length],
+    ...Object.keys(EVENT).map((k) => [k, EVENT[k].label, detail[k] || EVENT[k].desc, n(k)])];
+  $('auditBasis').textContent = `최근 ${auditRows.length}건`;
+  $('evSum').innerHTML = rows.map(([k, label, d, cnt]) =>
+    `<button class="ev-row${(auditFilter || 'all') === k ? ' on' : ''}" data-ev="${k}">
+      <i class="ev-c-${k}"></i><b>${label}</b><span class="n">${cnt}</span><span class="d">${esc(d)}</span></button>`).join('');
+  $('evSum').querySelectorAll('.ev-row').forEach((b) => b.onclick = () => {
+    auditFilter = b.dataset.ev === 'all' ? null : b.dataset.ev;
+    renderAuditSummary(); renderAuditTable();
+  });
+}
+
+function renderAuditTable() {
   const name = (id) => (id ? person(id).name : '');
-  $('audit').innerHTML = rows.length ? `<table><thead><tr><th>시각 (한국)</th><th>이벤트</th><th>발신</th><th>수신</th><th>파일</th><th>내용</th></tr></thead><tbody>` +
-    rows.map((r) => `<tr><td class="t">${esc(r.time.slice(5))}</td><td><span class="ev">${esc(r.event)}</span></td><td>${esc(name(r.sender))}</td><td>${esc(name(r.recipient))}</td>
-      <td>${esc(r.file || '')}</td><td>${r.action ? `<span class="badge ${esc(r.action)}">${LABEL.action[r.action] || esc(r.action)}</span> ` : ''}${r.clauses ? '근거 ' + r.clauses.map(esc).join(', ') : ''}${r.verified != null ? (r.verified ? '검증 통과' : '검증 실패: ' + esc(r.detail)) + ' (' + esc(r.via) + ')' : ''}</td></tr>`).join('') + '</tbody></table>'
+  const rows = auditFilter ? auditRows.filter((x) => x.event === auditFilter) : auditRows;
+  $('auditFilterTag').hidden = !auditFilter;
+  if (auditFilter) $('auditFilterTag').textContent = `${EVENT[auditFilter].label}만 보기`;
+  const content = (r) => [
+    r.action ? `<span class="badge ${esc(r.action)}">${LABEL.action[r.action] || esc(r.action)}</span>` : '',
+    r.clauses ? r.clauses.map((c) => `<span class="cl-chip">${esc(c)}</span>`).join('') : '',
+    r.verified != null ? `<span class="vr ${r.verified ? 'ok' : 'no'}">${r.verified ? '검증 통과' : '검증 실패 · ' + esc(r.detail)}</span> <span class="meta-note">(${esc(r.via)})</span>` : '',
+  ].filter(Boolean).join(' ');
+  $('audit').innerHTML = rows.length ? `<table><thead><tr><th>시각 (한국)</th><th>이벤트</th><th>보낸 사람</th><th>받는 사람</th><th>파일</th><th>조치 · 근거 조항</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr><td class="t">${esc(r.time.slice(5))}</td>
+      <td><span class="ev"><i class="ev-c-${esc(r.event)}"></i>${EVENT[r.event]?.label || esc(r.event)}</span></td>
+      <td>${esc(name(r.sender))}</td><td>${esc(name(r.recipient))}</td>
+      <td class="f" title="${esc(r.file || '')}">${esc(r.file || '')}</td><td>${content(r)}</td></tr>`).join('') + '</tbody></table>'
     : '<p class="empty-note">기록 없음</p>';
 }
 
