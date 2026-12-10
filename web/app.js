@@ -239,12 +239,13 @@ function resetDoc() {
   $('btnChangeFile').hidden = true;
   $('drop').hidden = false; $('docReady').hidden = true; $('sheet').hidden = true; $('docMeta').hidden = true;
   $('sendMsg').textContent = '';
-  $('btnSend').disabled = true;
   $('btnJudge').classList.remove('stale');
   clearVerdicts();
 }
 
 function clearVerdicts() {
+  $('btnSend').disabled = true;
+  $('btnSend').textContent = '허가된 대상에게 전송';   // 이전 검사의 'N명에게 전송'이 남지 않게
   $('results').innerHTML = '<p class="empty-note">검사하면 받는 사람마다 원본 허용 · 마스킹본 · 차단 판정과 근거 조항이 여기에 나옵니다.</p>';
   $('tally').innerHTML = '';
   $('sendSum').textContent = '';
