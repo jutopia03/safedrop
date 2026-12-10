@@ -137,6 +137,18 @@ def test_judge_returns_text_matching_entity_positions(client):
     assert any(j["text"][e["start"]:e["end"]] == e["text"] for e in j["entities"])
 
 
+def test_transfer_sends_masked_docx_in_original_format(client):
+    import base64
+    from pathlib import Path
+    h = login(client, "u05")
+    docx = (Path(__file__).resolve().parents[1] / "docs/user-test/samples/sample1_인사기록카드.docx").read_bytes()
+    t = client.post("/api/transfer", headers=h, files={"file": ("인사.docx", docx)}, data={"recipient_ids": "u07"}).json()
+    item = t["items"][0]
+    assert item["action"] == "MASK" and item["file"] == "인사.masked.docx" and "payload_b64" in item
+    import hashlib
+    assert hashlib.sha256(base64.b64decode(item["payload_b64"])).hexdigest() == item["sha256"]   # 받는 쪽 해시 검증 대상
+
+
 def test_static_files_are_revalidated(client):
     """배포 후 예전 화면 코드가 남지 않도록 화면 파일은 매번 최신 여부를 확인하게 한다."""
     for path in ("/", "/app.js", "/style.css"):

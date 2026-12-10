@@ -45,6 +45,42 @@ def _from_docx(data: bytes) -> str:
     return "\n".join(parts)
 
 
+def _from_hwpx(data: bytes) -> str:
+    """한글 HWPX(ZIP 안 XML)에서 글자를 읽는다. 본문 문단은 한 줄씩, 표는 행마다 칸을 탭으로 이어 DOCX와 같은 모양으로 만든다."""
+    import zipfile
+    from lxml import etree
+    hp = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    sections = sorted(n for n in zf.namelist() if n.startswith("Contents/section") and n.endswith(".xml"))
+    if not sections:
+        raise ValueError("HWPX 본문(Contents/section*.xml)이 없음")
+
+    def para_text(p) -> str:
+        return "".join("".join(t.itertext()) for t in p.findall(f"{hp}run/{hp}t"))
+
+    def walk(el, out: list):
+        for child in el:
+            if child.tag == f"{hp}p":
+                out.append(para_text(child))
+                for tbl in child.iter(f"{hp}tbl"):
+                    if any(a.tag == f"{hp}tbl" for a in tbl.iterancestors()):
+                        continue              # 바깥 표에서 함께 처리됨
+                    for tr in tbl.iter(f"{hp}tr"):
+                        cells = []
+                        for tc in tr.findall(f"{hp}tc"):
+                            inner: list = []
+                            for sub in tc:
+                                walk(sub, inner)
+                            cells.append(" ".join(s for s in inner if s))
+                        out.append("\t".join(cells))
+            # 표 칸 안의 문단 목록(subList) 등은 위에서 처리하므로 여기서는 더 내려가지 않는다
+
+    lines: list = []
+    for name in sections:
+        walk(etree.fromstring(zf.read(name)), lines)
+    return "\n".join(lines)
+
+
 def _from_pdf(data: bytes) -> tuple[str, int]:
     reader = PdfReader(io.BytesIO(data))
     pages = [page.extract_text() or "" for page in reader.pages]
@@ -75,6 +111,8 @@ def extract_text(filename: str, data: bytes) -> Extracted:
             return Extracted(_from_txt(data), True, kind="txt")
         if ext == "docx":
             return Extracted(_from_docx(data), True, kind="docx")
+        if ext == "hwpx":
+            return Extracted(_from_hwpx(data), True, kind="hwpx")
         if ext == "pdf":
             text, n_pages = _from_pdf(data)
             visible = len("".join(text.split()))  # 공백 제외 글자 수

@@ -3,6 +3,7 @@
 - 파일 원본은 저장하지 않는다. 서버 중계(P2P 실패 시)만 메모리에 최대 10분 두고, 수신 즉시 삭제한다.
 - 감사 로그에는 메타데이터(누가, 누구에게, 어떤 조치, 근거 조항, 해시)만 남긴다. (규정 8-1)
 """
+import base64
 import hashlib
 import json
 import time
@@ -13,6 +14,7 @@ from pathlib import Path
 from fastapi import WebSocket
 
 from . import permit
+from .docmask import mask_document
 from .mask import mask_text
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,9 +54,15 @@ def prepare(filename: str, data: bytes, text: str, entities: list, sender_id: st
             items.append({"recipient": d["recipient"], "action": "BLOCK"})
             audit("blocked", tid=tid, sender=sender_id, recipient=rid, file=filename, clauses=clauses)
             continue
+        binary = False
         if d["action"] == "MASK":
-            payload = mask_text(text, entities, d["mask_categories"]).encode("utf-8")
-            name = filename.rsplit(".", 1)[0] + ".masked.txt"
+            plain = mask_text(text, entities, d["mask_categories"])
+            stem, _, ext = filename.rpartition(".")
+            doc = mask_document(filename, data, entities, d["mask_categories"], plain)   # 원본 형식 사본(DOCX·HWPX)
+            if doc is not None:
+                payload, name, binary = doc, f"{stem}.masked.{ext}", True
+            else:                                   # 그 밖의 형식이거나 검증 실패 → 글자만 가린 .txt 사본
+                payload, name = plain.encode("utf-8"), (stem or filename) + ".masked.txt"
         else:
             payload, name = data, filename
         sha = hashlib.sha256(payload).hexdigest()
@@ -63,7 +71,10 @@ def prepare(filename: str, data: bytes, text: str, entities: list, sender_id: st
         item = {"recipient": d["recipient"], "action": d["action"], "file": name, "sha256": sha, "token": tok}
         if d["action"] == "MASK":
             # 마스킹 사본은 서버가 만들었으므로 발신자 브라우저에 돌려줘 P2P로 보내게 한다(서버에 남기지 않음)
-            item["payload_text"] = payload.decode("utf-8")
+            if binary:
+                item["payload_b64"] = base64.b64encode(payload).decode()
+            else:
+                item["payload_text"] = payload.decode("utf-8")
         items.append(item)
         audit("approved", tid=tid, sender=sender_id, recipient=rid, file=name,
               action=d["action"], clauses=clauses, sha256=sha)

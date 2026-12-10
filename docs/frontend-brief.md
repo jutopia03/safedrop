@@ -71,9 +71,12 @@
 - 취급자·외부 여부는 `GET /api/people`의 `privileged`·`external` 필드 (왼쪽 조직도에 사용)
 - 필드가 헷갈리면 실제 응답을 한 번 찍어 보고 맞출 것 (`console.log`)
 
-## 6. 곧 바뀌는 것 (백엔드, 주시호 담당)
-- **HWPX 업로드 지원** → 파일 선택 `accept`에 `.hwpx` 추가
-- **마스킹본을 원본 형식으로 전송** (DOCX → `.masked.docx`, HWPX → `.masked.hwpx`). 받는 쪽 파일 이름 표시가 `.txt` 고정이 아니게
+## 6. 반영된 백엔드 변경 (main에 있음 → ui-v2에 `git merge main`으로 가져오기)
+- **HWPX 업로드 지원**: 파일 선택 `accept`에 `.hwpx` 추가됨. 시연 샘플 `docs/user-test/samples/sample4_인사기록카드.hwpx`
+- **마스킹본을 원본 형식으로 전송**: DOCX → `.masked.docx`, HWPX → `.masked.hwpx` (그 밖은 `.masked.txt`)
+  - `/api/transfer` 응답의 MASK 항목에 `payload_b64`(원본 형식) 또는 `payload_text`(.txt) 중 하나가 옴
+  - `app.js`의 `doSend()` 안 `const bytes = …` 한 줄이 이미 둘 다 처리하도록 바뀌어 있음 → **이 줄은 그대로 둘 것**
+  - 받는 쪽 파일 이름은 `claims.file`을 그대로 쓰면 됨
 
 ## 7. 작업 방법
 ```bash
